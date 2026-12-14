@@ -54,6 +54,8 @@ Author flow:
 3. `git add docs && git commit -m "rebuild" && git push`
 4. In repo settings, set GitHub Pages source to **main / docs**.
 
+Note: GitHub Pages caps individual files at 100 MB, so DMGs larger than that must be served by the Flask app (or hosted elsewhere); the `/dmg/<slug>` route works in both deployments.
+
 What the build produces:
 - `docs/index.html` and `docs/page/N/index.html` for pagination
 - `docs/post/<slug>/index.html` for every post (including hidden ones, accessible by direct link)
@@ -75,7 +77,7 @@ From the admin dashboard you can:
   - Title, slug, category, summary, body HTML, publish date
   - **Hide from blog index** -- post still appears on app pages and is accessible by direct link
   - **Custom page** -- if set to a path inside `static/` (e.g. `/static/my-infographic.html`), that file is served at the post's URL while the URL stays at `/post/<slug>`. A `<base>` tag is auto-injected so relative asset paths resolve. External URLs (http(s)://) redirect instead.
-- **Apps** -- Create, edit, and delete iOS app entries. Each app has a name, slug, tagline, description, icon, App Store URL, and a category tag that links it to blog posts.
+- **Apps** -- Create, edit, and delete iOS app entries. Each app has a name, slug, tagline, description, icon, App Store URL, and a category tag that links it to blog posts. Apps can also have a **.dmg** uploaded for direct macOS distribution: the app page shows a "Download for macOS (.dmg)" button served from `/dmg/<slug>`.
 - **Media** -- Library of every image in `static/uploads/` and `static/img/` with thumbnails and copyable URLs for pasting into post HTML.
 
 ## Custom page posts (interactive infographics)

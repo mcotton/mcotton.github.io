@@ -461,6 +461,10 @@ a:hover {
   text-decoration: none;
 }
 
+.app-dmg-badge {
+  margin-left: 0.6rem;
+}
+
 .app-screenshots {
   margin-bottom: 2.5rem;
   overflow: hidden;

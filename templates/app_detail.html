@@ -41,6 +41,11 @@
         Download on the App Store
       </a>
       {% endif %}
+      {% if app['dmg_url'] %}
+      <a class="app-store-badge app-dmg-badge" href="{{ url_for('app_dmg_download', slug=app['slug']) }}">
+        Download for macOS (.dmg)
+      </a>
+      {% endif %}
     </div>
   </div>
 

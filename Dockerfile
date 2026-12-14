@@ -14,6 +14,6 @@ EXPOSE 5000
 ENTRYPOINT ["./entrypoint.sh"]
 CMD ["gunicorn", "--bind", "0.0.0.0:5000", \
      "--workers", "2", "--threads", "4", "--worker-class", "gthread", \
-     "--timeout", "60", "--keep-alive", "5", \
+     "--timeout", "300", "--keep-alive", "5", \
      "--access-logfile", "-", "--error-logfile", "-", "--log-level", "warning", \
      "app:app"]

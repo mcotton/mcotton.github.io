@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS apps (
     icon_url TEXT,
     app_store_url TEXT,
     category_tag TEXT NOT NULL,
+    dmg_url TEXT,
     updated_at TEXT NOT NULL
 );
 
@@ -52,6 +53,7 @@ _MIGRATIONS = [
     "ALTER TABLE posts ADD COLUMN redirect_url TEXT",
     "ALTER TABLE posts ADD COLUMN body_markdown TEXT",
     "ALTER TABLE posts ADD COLUMN keep_html INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE apps ADD COLUMN dmg_url TEXT",
 ]
 
 
@@ -269,15 +271,16 @@ def create_app(
     icon_url: str | None,
     app_store_url: str | None,
     category_tag: str,
+    dmg_url: str | None = None,
 ) -> int:
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         cur = conn.execute(
             """
-            INSERT INTO apps (slug, name, tagline, description, icon_url, app_store_url, category_tag, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO apps (slug, name, tagline, description, icon_url, app_store_url, category_tag, dmg_url, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (slug, name, tagline, description, icon_url, app_store_url, category_tag, now),
+            (slug, name, tagline, description, icon_url, app_store_url, category_tag, dmg_url, now),
         )
         return cur.lastrowid
 
@@ -292,16 +295,17 @@ def update_app(
     icon_url: str | None,
     app_store_url: str | None,
     category_tag: str,
+    dmg_url: str | None = None,
 ) -> None:
     now = datetime.now(timezone.utc).isoformat()
     with get_connection() as conn:
         conn.execute(
             """
             UPDATE apps SET slug=?, name=?, tagline=?, description=?, icon_url=?,
-                app_store_url=?, category_tag=?, updated_at=?
+                app_store_url=?, category_tag=?, dmg_url=?, updated_at=?
             WHERE id=?
             """,
-            (slug, name, tagline, description, icon_url, app_store_url, category_tag, now, app_id),
+            (slug, name, tagline, description, icon_url, app_store_url, category_tag, dmg_url, now, app_id),
         )
 
 

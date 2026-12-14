@@ -54,6 +54,7 @@ from models import (
 )
 
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "gif", "webp", "svg"}
+DMG_EXTENSIONS = {"dmg"}
 
 
 def _parse_app_store_id(url: str) -> str | None:
@@ -101,6 +102,10 @@ def _allowed_file(filename: str) -> bool:
     return "." in filename and filename.rsplit(".", 1)[1].lower() in ALLOWED_EXTENSIONS
 
 
+def _allowed_dmg(filename: str) -> bool:
+    return "." in filename and filename.rsplit(".", 1)[1].lower() in DMG_EXTENSIONS
+
+
 def base_tag_escape(s: str) -> str:
     return s.replace('"', "&quot;")
 
@@ -112,7 +117,7 @@ def create_app() -> Flask:
     upload_folder = os.path.join(app.static_folder, "uploads")
     os.makedirs(upload_folder, exist_ok=True)
     app.config["UPLOAD_FOLDER"] = upload_folder
-    app.config["MAX_CONTENT_LENGTH"] = 16 * 1024 * 1024  # 16 MB
+    app.config["MAX_CONTENT_LENGTH"] = 512 * 1024 * 1024  # 512 MB (DMG distribution)
 
     init_db()
 
@@ -133,6 +138,23 @@ def create_app() -> Flask:
             file.save(os.path.join(app.config["UPLOAD_FOLDER"], unique_name))
             return url_for("static", filename=f"uploads/{unique_name}")
         return None
+
+    def save_dmg_upload(file):
+        if file and file.filename and _allowed_dmg(file.filename):
+            unique_name = f"{uuid.uuid4().hex}.dmg"
+            file.save(os.path.join(app.config["UPLOAD_FOLDER"], unique_name))
+            return url_for("static", filename=f"uploads/{unique_name}")
+        return None
+
+    def delete_upload(url: str | None) -> None:
+        """Remove a previously uploaded file (e.g. a replaced DMG)."""
+        if not url or not url.startswith("/static/uploads/"):
+            return
+        path = os.path.join(app.static_folder, url[len("/static/"):])
+        try:
+            os.remove(path)
+        except OSError:
+            pass
 
     @app.context_processor
     def _inject_globals():
@@ -201,6 +223,21 @@ def create_app() -> Flask:
             store = json.loads(raw)
         posts = list_posts_by_category(app_row["category_tag"])
         return render_template("app_detail.html", app=app_row, store=store, posts=posts)
+
+    @app.route("/dmg/<slug>")
+    def app_dmg_download(slug: str):
+        """Direct DMG download for an app."""
+        app_row = get_app_by_slug(slug)
+        dmg_url = app_row["dmg_url"] if app_row and "dmg_url" in app_row.keys() else None
+        if not dmg_url:
+            abort(404)
+        filename = dmg_url.rsplit("/", 1)[-1]
+        return send_from_directory(
+            app.config["UPLOAD_FOLDER"],
+            filename,
+            as_attachment=True,
+            download_name=f"{app_row['name']}.dmg",
+        )
 
     def generate_feed(base_url: str = "https://mcottondesign.com") -> None:
         """Rebuild the static feed.xml from all posts."""
@@ -424,6 +461,14 @@ def create_app() -> Flask:
             if icon_file and icon_file.filename:
                 icon_url = save_upload(icon_file)
 
+            dmg_url = None
+            dmg_file = request.files.get("dmg")
+            if dmg_file and dmg_file.filename:
+                dmg_url = save_dmg_upload(dmg_file)
+                if not dmg_url:
+                    flash("Only .dmg files are allowed for direct distribution.", "error")
+                    return render_template("admin/app_form.html", app=None, form=request.form)
+
             if not slug or not name or not category_tag:
                 flash("Name, slug, and category tag are required.", "error")
                 return render_template("admin/app_form.html", app=None, form=request.form)
@@ -432,6 +477,7 @@ def create_app() -> Flask:
                 create_app_record(
                     slug=slug, name=name, tagline=tagline, description=description,
                     icon_url=icon_url, app_store_url=app_store_url, category_tag=category_tag,
+                    dmg_url=dmg_url,
                 )
             except sqlite3.IntegrityError:
                 flash("An app with that slug already exists.", "error")
@@ -461,6 +507,19 @@ def create_app() -> Flask:
             if icon_file and icon_file.filename:
                 icon_url = save_upload(icon_file)
 
+            dmg_url = app_row["dmg_url"] if "dmg_url" in app_row.keys() else None
+            dmg_file = request.files.get("dmg")
+            if dmg_file and dmg_file.filename:
+                new_dmg = save_dmg_upload(dmg_file)
+                if not new_dmg:
+                    flash("Only .dmg files are allowed for direct distribution.", "error")
+                    return render_template("admin/app_form.html", app=app_row, form=request.form)
+                delete_upload(dmg_url)
+                dmg_url = new_dmg
+            elif request.form.get("remove_dmg"):
+                delete_upload(dmg_url)
+                dmg_url = None
+
             if not slug or not name or not category_tag:
                 flash("Name, slug, and category tag are required.", "error")
                 return render_template("admin/app_form.html", app=app_row, form=request.form)
@@ -469,6 +528,7 @@ def create_app() -> Flask:
                 update_app_record(
                     app_id, slug=slug, name=name, tagline=tagline, description=description,
                     icon_url=icon_url, app_store_url=app_store_url, category_tag=category_tag,
+                    dmg_url=dmg_url,
                 )
             except sqlite3.IntegrityError:
                 flash("An app with that slug already exists.", "error")
@@ -703,6 +763,12 @@ def create_app() -> Flask:
                 r = client.get(f"/apps/{a['slug']}")
                 if r.status_code == 200:
                     write_page(f"/apps/{a['slug']}/", r.data)
+                dmg = a["dmg_url"] if "dmg_url" in a.keys() else None
+                if dmg:
+                    # GH Pages serves the DMG from static/uploads (copytree below);
+                    # /dmg/<slug> becomes a redirect page. Note: GH Pages caps
+                    # individual files at 100 MB.
+                    write_redirect(f"/dmg/{a['slug']}/", dmg)
 
             r = client.get("/feed.xml")
             if r.status_code == 200:

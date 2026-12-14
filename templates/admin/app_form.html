@@ -30,6 +30,21 @@
       value="{{ form.get('app_store_url', '') or (app['app_store_url'] if app else '') or '' }}">
   </div>
   <div class="form-group">
+    <label for="dmg">Direct download (.dmg)</label>
+    {% if app and app['dmg_url'] %}
+    <div class="current-icon">
+      <a href="{{ url_for('app_dmg_download', slug=app['slug']) }}">{{ app['dmg_url'].rsplit('/', 1)[-1] }}</a>
+      <span class="help-text">
+        <a href="{{ url_for('app_dmg_download', slug=app['slug']) }}">Download link</a> —
+        upload a new file to replace, or
+        <label><input type="checkbox" name="remove_dmg" value="1"> remove</label>
+      </span>
+    </div>
+    {% endif %}
+    <input type="file" id="dmg" name="dmg" accept=".dmg">
+    <p class="help-text">Uploaded to the server and offered as a direct download on the app page.</p>
+  </div>
+  <div class="form-group">
     <label for="icon">Icon</label>
     {% if app and app['icon_url'] %}
     <div class="current-icon">
