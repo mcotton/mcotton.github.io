@@ -27,6 +27,12 @@ from flask import (
 )
 from werkzeug.security import check_password_hash
 
+from embeddings import (
+    build_embeddings,
+    delete_post_embedding,
+    reembed_post_best_effort,
+    similar_posts,
+)
 from import_data import import_auto, import_from_legacy_listing, import_from_rss
 from models import (
     count_apps,
@@ -205,7 +211,11 @@ def create_app() -> Flask:
             else:
                 html = base_tag + html
             return Response(html, mimetype="text/html")
-        return render_template("post.html", post=row)
+        try:
+            similar = similar_posts(row["id"])
+        except Exception:
+            similar = []
+        return render_template("post.html", post=row, similar=similar)
 
     @app.route("/apps")
     def apps():
@@ -366,7 +376,7 @@ def create_app() -> Flask:
                 return render_template("admin/post_form.html", post=None, form=request.form)
 
             try:
-                create_post(
+                post_id = create_post(
                     slug=slug, title=title, body_html=body_html,
                     body_markdown=body_markdown,
                     summary=summary, category=category, published_at=published_at,
@@ -379,6 +389,7 @@ def create_app() -> Flask:
                 return render_template("admin/post_form.html", post=None, form=request.form)
 
             flash("Post created.", "success")
+            reembed_post_best_effort(post_id)
             generate_feed()
             return redirect(url_for("admin_posts"))
         return render_template("admin/post_form.html", post=None, form={})
@@ -425,6 +436,7 @@ def create_app() -> Flask:
                 return render_template("admin/post_form.html", post=post_row, form=request.form)
 
             flash("Post updated.", "success")
+            reembed_post_best_effort(post_id)
             generate_feed()
             return redirect(url_for("admin_posts"))
         return render_template("admin/post_form.html", post=post_row, form={})
@@ -433,6 +445,7 @@ def create_app() -> Flask:
     @login_required
     def admin_post_delete(post_id: int):
         delete_post(post_id)
+        delete_post_embedding(post_id)
         generate_feed()
         flash("Post deleted.", "success")
         return redirect(url_for("admin_posts"))
@@ -696,7 +709,7 @@ def create_app() -> Flask:
 
         out = Path(dest)
         out.mkdir(parents=True, exist_ok=True)
-        preserve = {"CNAME"}  # ponytail: extend if more GH Pages metadata appears
+        preserve = {"CNAME", ".nojekyll"}  # ponytail: extend if more GH Pages metadata appears
         if clean:
             for child in out.iterdir():
                 if child.name in preserve:
@@ -830,6 +843,13 @@ def create_app() -> Flask:
                 conn.execute("UPDATE posts SET summary = ? WHERE id = ?", (summary, row["id"]))
                 n += 1
             click.echo(f"Backfilled {n} summaries.")
+
+    @app.cli.command("embed-posts")
+    @click.option("--force", is_flag=True, help="Re-embed posts that already have embeddings.")
+    def cli_embed_posts(force: bool) -> None:
+        """Generate embeddings for all posts using the local AI host."""
+        n = build_embeddings(force=force)
+        click.echo(f"Embedded {n} post(s).")
 
     return app
 

@@ -19,4 +19,14 @@
   <p class="source-link"><a href="{{ post['source_link'] }}" rel="noopener">Original URL</a></p>
   {% endif %}
 </article>
+{% if similar %}
+<aside class="related" aria-label="Related posts">
+  <p class="related-label">Related posts</p>
+  <ul class="related-list">
+    {% for s in similar %}
+    <li><a href="{{ url_for('post', key=s['slug']) }}">{{ s['title'] }}</a></li>
+    {% endfor %}
+  </ul>
+</aside>
+{% endif %}
 {% endblock %}

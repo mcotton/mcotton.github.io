@@ -148,10 +148,34 @@ a:hover {
 
 .site-footer {
   padding: 2rem 1.5rem;
-  text-align: center;
+  text-align: right;
   font-size: 0.7rem;
   letter-spacing: 0.04em;
   color: var(--text-faint);
+}
+
+.related {
+  margin-top: 3rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  color: var(--text-faint);
+}
+
+.related-label {
+  margin: 0 0 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.related-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.related-list li {
+  margin: 0.3rem 0;
 }
 
 .pagination {

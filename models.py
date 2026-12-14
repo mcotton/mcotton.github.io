@@ -26,6 +26,14 @@ CREATE TABLE IF NOT EXISTS posts (
 CREATE INDEX IF NOT EXISTS idx_posts_published ON posts (published_at DESC);
 CREATE INDEX IF NOT EXISTS idx_posts_category ON posts (category);
 
+CREATE TABLE IF NOT EXISTS post_embeddings (
+    post_id INTEGER PRIMARY KEY,
+    model TEXT NOT NULL,
+    dim INTEGER NOT NULL,
+    vector BLOB NOT NULL,
+    created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS apps (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL UNIQUE,
