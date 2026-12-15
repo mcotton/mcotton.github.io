@@ -312,6 +312,18 @@ a:hover {
   color: var(--text-muted);
 }
 
+.prose .media-unavailable,
+.article-body .media-unavailable {
+  margin: 1rem 0;
+  padding: 0.9rem 1.1rem;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: var(--pre-bg);
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 .source-link {
   margin-top: 3rem;
   font-size: 0.8rem;
