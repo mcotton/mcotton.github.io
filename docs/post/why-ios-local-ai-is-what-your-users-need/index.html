@@ -71,32 +71,25 @@ I wanted to handle natural language queries and voice dictation.  In the year 20
 <li>Do I proxy the request through a server? If I proxy the request through a server, now I have to run a server.  Running a server includes costs.  I should probably also have an in-app purchase subscription, user accounts for authentication, and rate-limiting.</li>
 </ul>
 </p>
-
 <p>
 This is overkill for a calculator app.
 </p>
-
 <p>
 If the users are already suffering through iOS26 on their phones, then we should see if we can use Apple Intelligence (Foundation Models).
 </p>
-
 <p>
 Why do we need Foundation Models at all?  Can't we just use SFSpeechRecognizer?
 </p>
-
 <p>
 We are going to use SFSpeechRecognizer for transcribing the user's voice and returning text.  After we have the text, we need to go through LanguageModelSession in order to reduce it into a valid formula.  I have a custom grammar with a  range ('between') and special cases like 'percent tip'.  This outputs a formula that the user can verify before running.
 </p>
-
 <p>
 That's it.  No need to get sent voice records off to a 3rd party or charge money for something your phone can already do.
 </p>
-
 <p>
 I think you should try local AI and see if it works for your app.  You probably don't need voice-dictated Monte Carlo simulations, but if you do, <a href="https://apps.apple.com/us/app/guesstimate-calculator/id6761731404?uo=4" target="_blank">Guesstimate</a> is free on the App Store.
 </p>
-
-<img src="/static/uploads/550c270992764157afbaec02e78d603a.png">
+<img src="/static/uploads/550c270992764157afbaec02e78d603a.png"/>
   </div>
   
 </article>

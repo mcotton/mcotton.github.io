@@ -64,7 +64,7 @@
     </p>
   </header>
   <div class="article-body prose">
-    <center><img alt="" src="https://storage.googleapis.com/public-mcottondesign/test_set_1.gif"/></center>
+    <center><img alt="" src="/static/uploads/test_set_1.gif"/></center>
 <h2 id="toc_1">Introduction</h2>
 <p>I wanted to know if the garage door is left open.  This is how I trained my computer to text me when it has been open for too long.</p>
 <p>Detecting if a garage door is open or closed is a surprisingly challenging problem.  It is possible to do this with contact sensors or even with a motion (PIR) sensor, but that requires running additional wires and a controller.</p>
@@ -80,7 +80,7 @@
 <p>I got a list of the preview images using <a href="https://apidocs.eagleeyenetworks.com/apidocs/#get-list-of-images">this API endpoint</a> and then downloaded them with <a href="https://apidocs.eagleeyenetworks.com/apidocs/#get-image">this API endpoint</a>.  I created zip folder of each batch of images to make the next step easier.</p>
 <p>Using their history browser I looked for spans of time when the door was closed and download that group of images.  I also picked out ranges when the door was open.  At one frame per second, I only needed a little over a three minute span to get the 200 hundred images I needed.  <a href="https://github.com/mcotton/EE-training/blob/master/preview_downloader.py">Source code on Github</a></p>
 <p>You can highlight a section of time in the history browser by dropping two markers.  Click anywhere on the timeline to drop a marker and then hold "shift" and click somewhere else.  A highlighted section will show up as illustrated in the image below.</p>
-<p><center><img src="https://storage.googleapis.com/public-mcottondesign/historybrowser.png" style="width:60%"/></center></p>
+<p><center><img src="/static/uploads/historybrowser.png" style="width:60%"/></center></p>
 <p>You can easily get the timestamps of the markers you selected by clicking on the clipboard icon in the lower left corner.  It will copy a URL that contains the timestamps.  It is formatted like this <code>https://c012.eagleeyenetworks.com/#/camera_history/10090759/20190724173015.762/20190724173015.762/20190724173453.262</code> with <code>20190724173015.762</code> as the timestamp of the first marker and <code>20190724173453.262</code> as the timestamp of the second.   The camera ID is <code>10090759</code> in the URL above.</p>
 <p>With the camera ID, start and end timestamps you can get a list of preview images.I got a list of the preview images using <a href="https://apidocs.eagleeyenetworks.com/apidocs/#get-list-of-images">this API endpoint</a> and then downloaded them with <a href="https://apidocs.eagleeyenetworks.com/apidocs/#get-image">this API endpoint</a>.  You can also use the included script named <code>preview_downloader.py</code> to automate the process.  I created zip folder of each batch of images to make the next step easier.</p>
 <h2 id="toc_3">Creating the Model</h2>
@@ -161,11 +161,11 @@ CMD [ "./startup.sh" ]</code></pre></div>
 <p>It is really good.  Really, really good.</p>
 <p>Here are two examples, the first is a normal use case and the second is intended to trick it.  In both cases it gets the predictions correct.</p>
 <p>
-<img alt="" src="https://storage.googleapis.com/public-mcottondesign/test_set_1.gif"/>
-<img src="https://storage.googleapis.com/public-mcottondesign/test_set_1-results.png" style="width:40%"/>
+<img alt="" src="/static/uploads/test_set_1.gif"/>
+<img src="/static/uploads/test_set_1-results.png" style="width:40%"/>
 </p>
 <p>For the second example it was able to correctly predict that the door stayed closed.  I never trained it with people in the image and the door closed.</p>
-<p><img alt="" src="https://storage.googleapis.com/public-mcottondesign/test_set_2.gif"/></p>
+<p><img alt="" src="/static/uploads/test_set_2.gif"/></p>
 <p>My theory of why it works so well, is that because it is such a simple image classification model.  We could probably do the same thing by comparing each incoming image against the 400 images we used in a training set.  Maybe apply a little gaussian blur to the images to soften the sharp edges.</p>
 <h2 id="toc_8">Wrapping Up</h2>
 <p>I am really pleased with how this project turned out.  Creating the model and get predictions was easier than expect.  It was painless to connect it to the Eagle Eye API to get the images and then send SMS messages out through the <a href="https://twilio.com">Twilio</a> API.</p>

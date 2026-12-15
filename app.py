@@ -33,7 +33,12 @@ from embeddings import (
     reembed_post_best_effort,
     similar_posts,
 )
-from import_data import import_auto, import_from_legacy_listing, import_from_rss
+from import_data import (
+    import_auto,
+    import_from_legacy_listing,
+    import_from_rss,
+    localize_post_images,
+)
 from models import (
     count_apps,
     count_posts,
@@ -45,6 +50,7 @@ from models import (
     delete_post,
     get_app_by_id,
     get_app_by_slug,
+    get_connection,
     get_post_by_id,
     get_post_by_legacy_key,
     get_post_by_slug,
@@ -634,6 +640,42 @@ def create_app() -> Flask:
         click.echo(f"Imported {n} posts via {used!r} ({url}).")
         generate_feed()
         click.echo("Feed regenerated.")
+
+    @app.cli.command("localize-images")
+    @click.option(
+        "--base-url",
+        default="https://mcottondesign.com",
+        show_default=True,
+        help="Base URL for resolving relative image paths.",
+    )
+    def cli_localize_images(base_url: str) -> None:
+        """Download remote post images locally and rewrite body_html.
+
+        Idempotent: posts whose images already resolve locally are skipped;
+        already-localized posts are left untouched.
+        """
+        init_db()
+        static_dir = app.static_folder
+        updated = 0
+        with get_connection() as conn:
+            rows = conn.execute("SELECT id, slug, body_html FROM posts").fetchall()
+            for row in rows:
+                new_html = localize_post_images(
+                    row["body_html"], static_dir, base_url=base_url
+                )
+                if new_html is None:
+                    continue
+                now = datetime.now(timezone.utc).isoformat()
+                conn.execute(
+                    "UPDATE posts SET body_html = ?, updated_at = ? WHERE id = ?",
+                    (new_html, now, row["id"]),
+                )
+                updated += 1
+                click.echo(f"  localized images in {row['slug']!r}")
+        click.echo(f"Updated {updated} of {len(rows)} posts.")
+        if updated:
+            generate_feed()
+            click.echo("Feed regenerated.")
 
     @app.cli.command("create-admin")
     @click.argument("username")

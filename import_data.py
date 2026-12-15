@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from html import unescape
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import quote, unquote, urljoin, urlparse
 
 import feedparser
 from bs4 import BeautifulSoup
@@ -191,23 +191,144 @@ def _extract_post_from_html(html: bytes, page_url: str) -> dict | None:
     }
 
 
-def _download_images(body_html: str, base_url: str, static_dir: str) -> None:
-    """Download images with relative src paths and save locally."""
+_MEDIA_EXT = re.compile(r"\.(?:jpe?g|png|gif|webp|bmp|svg)(?:$|[?#])", re.I)
+_MEDIA_SNIFF = {
+    b"\xff\xd8\xff": ".jpg",
+    b"\x89PNG": ".png",
+    b"GIF8": ".gif",
+    b"BM": ".bmp",
+    b"RIFF": ".webp",
+    b"<!--": None,
+    b"<!DOC": None,
+    b"<?xml": None,
+}
+
+
+def _download_remote_image(url: str, static_dir: str, subdir: str = "uploads") -> str | None:
+    """
+    Fetch a remote image (live, or from the Wayback Machine when the original
+    is gone) into static/<subdir>/<name>. Returns the local URL path
+    (e.g. '/static/uploads/foo.jpg', URL-encoded) or None. The extension is
+    sniffed from the downloaded bytes so error pages never masquerade as media.
+    """
+    parsed = urlparse(url)
+    if not parsed.netloc or parsed.scheme not in ("http", "https"):
+        return None
+    path = parsed.path
+    name = unquote(os.path.basename(path)) if path else None
+    if not name or not _MEDIA_EXT.search(name):
+        return None
+
+    def save(data: bytes) -> str | None:
+        ext = None
+        for magic, mapped in _MEDIA_SNIFF.items():
+            if data.startswith(magic):
+                ext = mapped
+                break
+        if ext is None:
+            return None  # HTML error page / unrecognized payload
+        # Keep the original name when it already matches the sniffed type
+        # (including the .jpeg/.jpg spelling variants); otherwise rename so
+        # the extension reflects the real content.
+        if name.lower().endswith(ext.lower()) or (
+            ext in (".jpg", ".jpeg") and name.lower().endswith((".jpg", ".jpeg"))
+        ):
+            fname = name
+        else:
+            stem, dot, _ext = name.rpartition(".")
+            if not dot:
+                stem = name
+            fname = f"{stem}{ext}"
+            fname = fname[:180]
+        target_dir = os.path.join(static_dir, subdir)
+        os.makedirs(target_dir, exist_ok=True)
+        target = os.path.join(target_dir, fname)
+        with open(target, "wb") as f:
+            f.write(data)
+        # URL-encode the filename: the file lives on disk under the decoded
+        # name, but src attributes must be URL-safe to resolve in browsers
+        # and static file servers.
+        return f"/static/{subdir}/{quote(fname)}"
+
+    data = None
+    try:
+        data = _fetch(url)
+    except Exception:
+        pass
+    if data is None or data.lstrip()[:9].lower().startswith(b"<!doctype") or data.lstrip()[:5].lower().startswith(b"<html"):
+        # Original host is gone — recover the last real capture from Wayback.
+        cdx = (
+            "https://web.archive.org/cdx/search/cdx?url="
+            + urllib.parse.quote(url, safe="")
+            + "&fl=timestamp,statuscode,mimetype&filter=statuscode:200"
+            + "&filter=mimetype:image/.*&limit=-1"
+        )
+        try:
+            with urllib.request.urlopen(
+                urllib.request.Request(cdx, headers={"User-Agent": DEFAULT_UA}), timeout=30
+            ) as resp:
+                for line in resp.read().decode("ascii", "replace").splitlines():
+                    parts = line.split()
+                    if len(parts) != 3:
+                        continue
+                    timestamp, _status, _mime = parts
+                    try:
+                        candidate = _fetch(f"https://web.archive.org/web/{timestamp}id_/{url}", timeout=90)
+                    except Exception:
+                        continue
+                    if any(candidate.startswith(m) for m in _MEDIA_SNIFF):
+                        data = candidate
+                        break
+        except Exception:
+            data = None
+    if data is None:
+        return None
+    return save(data)
+
+
+def localize_post_images(
+    body_html: str, static_dir: str, *, base_url: str = "https://mcottondesign.com"
+) -> str | None:
+    """
+    Localize images in a post body. Absolute URLs (e.g. the old
+    storage.googleapis.com bucket) are fetched from the original host or
+    Wayback; relative paths are resolved against base_url like the legacy
+    importer did. Returns rewritten HTML, or None when unchanged.
+    """
     soup = BeautifulSoup(body_html, "html.parser")
+    changed = False
     for img in soup.select("img[src]"):
         src = img["src"]
-        if not src.startswith("/"):
+        if src.startswith("data:"):
             continue
-        local_path = os.path.join(static_dir, src.lstrip("/"))
-        if os.path.exists(local_path):
-            continue
-        os.makedirs(os.path.dirname(local_path), exist_ok=True)
-        try:
-            data = _fetch(base_url + src)
+        if src.startswith("/"):
+            rel = src.lstrip("/")
+            # The app serves static/ at /static, so /static/uploads/x
+            # lives at <static>/uploads/x, not <static>/static/uploads/x.
+            if rel.startswith("static/"):
+                rel = rel[len("static/"):]
+            local_path = os.path.join(static_dir, rel)
+            if os.path.exists(local_path):
+                continue
+            os.makedirs(os.path.dirname(local_path), exist_ok=True)
+            try:
+                data = _fetch(base_url + src)
+            except Exception:
+                continue
+            if data.lstrip()[:9].lower().startswith(b"<!doctype") or data.lstrip()[:5].lower().startswith(b"<html"):
+                continue
             with open(local_path, "wb") as f:
                 f.write(data)
-        except Exception:
-            pass
+            changed = True
+            continue
+        if src.startswith("//") or src.startswith("http://") or src.startswith("https://"):
+            result = _download_remote_image(src, static_dir)
+            if result:
+                img["src"] = result
+                changed = True
+    if not changed:
+        return None
+    return str(soup)
 
 
 def import_from_legacy_listing(
@@ -231,7 +352,9 @@ def import_from_legacy_listing(
         data = _extract_post_from_html(raw, url)
         if not data:
             continue
-        _download_images(data["body_html"], base, static_dir)
+        localized = localize_post_images(data["body_html"], static_dir, base_url=base)
+        if localized is not None:
+            data["body_html"] = localized
         upsert_post(**data)
         count += 1
     return count
